@@ -3,7 +3,7 @@
 ## Repo state
 
 - Rust workspace with one library crate, `crates/mevit`: a JSON-RPC client for MEV builder endpoints (`eth_sendBundle`, `eth_sendBlobs`, private tx methods, bundle stats, etc.).
-- Root `Cargo.toml` is workspace-only (no `[package]`); members use the `crates/*` glob. No binaries exist, so `cargo run` fails.
+- Root `Cargo.toml` is workspace-only (no `[package]`); members use the `crates/*` glob. No `bin` targets exist, so plain `cargo run` fails; runnable usage examples live in `crates/mevit/examples/` (`cargo run -p mevit --example <name>`).
 - No README; `.github/workflows/ci.yml` runs fmt check, clippy with `-D warnings`, and workspace tests on push/PR. `Cargo.lock` is present locally but gitignored (CI does not use `--locked`).
 
 ## Architecture and conventions
