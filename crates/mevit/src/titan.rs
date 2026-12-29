@@ -48,8 +48,10 @@ impl Client {
 mod tests {
     use alloy::primitives::b256;
 
+    use alloy::signers::local::PrivateKeySigner;
+
     use super::*;
-    use crate::client::test_utils::mock_server;
+    use crate::client::test_utils::{mock_server, mock_server_with_headers};
 
     #[tokio::test]
     async fn titan_get_bundle_stats_returns_bundle_stats() {
@@ -79,5 +81,31 @@ mod tests {
             request["params"][0]["bundleHash"],
             format!("{bundle_hash:#x}")
         );
+    }
+
+    #[tokio::test]
+    async fn signed_client_attaches_signature_to_stats_requests() {
+        let signer: PrivateKeySigner =
+            "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
+                .parse()
+                .unwrap();
+        let expected_prefix = format!("{}:", signer.address());
+        let (url, handle) = mock_server_with_headers(serde_json::json!({
+            "status": "Submitted",
+            "builderPayment": "0",
+            "builderPaymentWhenIncluded": "0",
+        }))
+        .await;
+        let client = Client::builder().url(url).signer(signer).build().unwrap();
+        let bundle_hash =
+            b256!("0x1111111111111111111111111111111111111111111111111111111111111111");
+
+        client.titan_get_bundle_stats(bundle_hash).await.unwrap();
+
+        let (_, headers, _) = handle.await.unwrap();
+        let header = headers
+            .get("x-flashbots-signature")
+            .expect("missing X-Flashbots-Signature header");
+        assert!(header.starts_with(&expected_prefix));
     }
 }

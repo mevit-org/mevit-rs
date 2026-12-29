@@ -51,14 +51,15 @@ impl Client {
 #[cfg(test)]
 mod tests {
     use alloy::{
-        primitives::{address, b256, bytes},
+        primitives::{Address, address, b256, bytes, keccak256},
         rpc::types::mev::{
             BundleItem, EthSendBundle, EthSendEndOfBlockBundle, MevSendBundle, ProtocolVersion,
         },
+        signers::local::PrivateKeySigner,
     };
 
     use super::*;
-    use crate::client::test_utils::mock_server;
+    use crate::client::test_utils::{mock_server, mock_server_with_headers};
 
     #[tokio::test]
     async fn send_bundle_returns_bundle_hash() {
@@ -164,6 +165,63 @@ mod tests {
         assert_eq!(request["method"], "mev_simBundle");
         assert_eq!(request["params"][0]["version"], "v0.1");
         assert_eq!(request["params"][0]["body"][0]["tx"], "0x1234");
+    }
+
+    #[tokio::test]
+    async fn signed_client_attaches_flashbots_signature_to_requests() {
+        let signer: PrivateKeySigner =
+            "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
+                .parse()
+                .unwrap();
+        let expected_address = signer.address();
+        let hash = b256!("0x1111111111111111111111111111111111111111111111111111111111111111");
+        let (url, handle) = mock_server_with_headers(serde_json::json!({
+            "bundleHash": format!("{hash:#x}"),
+        }))
+        .await;
+        let client = Client::builder().url(url).signer(signer).build().unwrap();
+        let bundle = EthSendBundle {
+            txs: vec![bytes!("0x1234")],
+            block_number: 1,
+            ..Default::default()
+        };
+
+        client.send_bundle(bundle).await.unwrap();
+
+        let (request, headers, body) = handle.await.unwrap();
+        assert_eq!(request["method"], "eth_sendBundle");
+        let header = headers
+            .get("x-flashbots-signature")
+            .expect("missing X-Flashbots-Signature header");
+        let (address, signature) = header.split_once(':').unwrap();
+        assert_eq!(address.parse::<Address>().unwrap(), expected_address);
+        let signature: alloy::primitives::Signature = signature.parse().unwrap();
+        let hash_hex = format!("{:#x}", keccak256(&body));
+        assert_eq!(
+            signature
+                .recover_address_from_msg(hash_hex.as_bytes())
+                .unwrap(),
+            expected_address
+        );
+    }
+
+    #[tokio::test]
+    async fn unsigned_client_omits_flashbots_signature() {
+        let (url, handle) = mock_server_with_headers(serde_json::json!({
+            "bundleHash": format!("{:#x}", b256!("0x1111111111111111111111111111111111111111111111111111111111111111")),
+        }))
+        .await;
+        let client = Client::builder().url(url).build().unwrap();
+        let bundle = EthSendBundle {
+            txs: vec![bytes!("0x1234")],
+            block_number: 1,
+            ..Default::default()
+        };
+
+        client.send_bundle(bundle).await.unwrap();
+
+        let (_, headers, _) = handle.await.unwrap();
+        assert!(!headers.contains_key("x-flashbots-signature"));
     }
 
     #[tokio::test]
