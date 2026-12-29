@@ -4,19 +4,20 @@
 
 - Rust workspace with one library crate, `crates/mevit`: a JSON-RPC client for MEV builder endpoints (`eth_sendBundle`, `eth_sendBlobs`, private tx methods, bundle stats, etc.).
 - Root `Cargo.toml` is workspace-only (no `[package]`); members use the `crates/*` glob. No binaries exist, so `cargo run` fails.
-- No README or CI config; `Cargo.lock` is present locally but gitignored.
+- No README; `.github/workflows/ci.yml` runs fmt check, clippy with `-D warnings`, and workspace tests on push/PR. `Cargo.lock` is present locally but gitignored (CI does not use `--locked`).
 
 ## Architecture and conventions
 
 - `Client` (`client.rs`) holds a `url::Url` and a `jsonrpsee` HTTP client. It is constructed through `bon`: `Client::builder().url(url).build()`, with optional `.signer(PrivateKeySigner)`.
 - Signing uses a tower HTTP middleware (`SigningLayer`) to add `X-Flashbots-Signature` to every request: EIP-191 `personal_sign` over the UTF-8 bytes of the `0x`-prefixed keccak256 of the exact serialized request body. Some builder calls require it; others accept unsigned requests.
 - RPC methods live in `impl Client` blocks split by domain: `bundle.rs`, `transactions.rs`, `blobs.rs`, and builder-specific modules `titan.rs`, `quasar.rs`, `eureka.rs`, `bombora.rs`. Add new methods to the matching module (or a new module wired into `lib.rs`).
-- Use alloy's existing `alloy::rpc::types::mev::*` types where available. Builder stats modules intentionally define their own module-local `BundleStats`/`BundleStatus` serde types and deserialization rules; duplicate type names across modules are expected. Preserve each module's wire keys/attributes (e.g. `bundleHash` vs Quasar's `bundle_hash`).
+- Use alloy's existing `alloy::rpc::types::mev::*` types where available. Builder stats modules intentionally define their own module-local `BundleStats`/`BundleStatus` serde types and deserialization rules; duplicate type names across modules are expected. Preserve each module's wire keys/attributes and decoding behavior (e.g. `bundleHash` vs Quasar's `bundle_hash`; Quasar normalizes statuses and rejects unknown ones, while Eureka maps unknown status to `Received` and unknown failure reasons to `Other`).
 - Methods call `self.http.request("<rpc_method>", (params,)).await?` and return `jsonrpsee::core::client::Error` directly; there is no crate-local error wrapper.
 
 ## Tests
 
 - Tests are inline `#[cfg(test)]` modules using `tokio::test` and `client::test_utils::mock_server`, an axum-backed local mock JSON-RPC server that captures each request's JSON, headers, and raw body. Use `server.url()`, `server.next_request().await`, and `request.header(name)`; no external RPC or network access is needed.
+- `client::test_utils` is `#[cfg(test)]` and `pub(crate)`, so tests must live inside the crate (no `tests/` integration tests importing it). `mock_server(result)` returns the same `result` for every request.
 - Tests assert serialized method names, param shapes, and (for signing) the `X-Flashbots-Signature` header and recovered signer address. Update/add wire-shape assertions when changing RPC types or serde attributes.
 
 ## Commands
