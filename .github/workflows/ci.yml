@@ -28,8 +28,16 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all -- --check
 
+      - name: Check default features
+        run: cargo check --workspace --all-targets --no-default-features
+
       - name: Lint
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
 
       - name: Test
-        run: cargo test --workspace
+        run: |
+          cargo test --workspace --no-default-features
+          for feature in titan quasar eureka bombora; do
+            cargo test -p mevit --no-default-features --features "$feature"
+          done
+          cargo test --workspace --all-features

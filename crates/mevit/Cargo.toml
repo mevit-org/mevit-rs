@@ -5,6 +5,13 @@ edition.workspace = true
 authors.workspace = true
 description.workspace = true
 
+[features]
+default = []
+titan = []
+quasar = []
+eureka = []
+bombora = []
+
 [dependencies]
 alloy-primitives = { workspace = true }
 alloy-rpc-types-mev = { workspace = true }
@@ -20,3 +27,7 @@ tower = { workspace = true }
 [dev-dependencies]
 axum = { workspace = true }
 tokio = { workspace = true }
+
+[[example]]
+name = "builder_stats"
+required-features = ["titan", "quasar", "eureka", "bombora"]
