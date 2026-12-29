@@ -5,8 +5,18 @@ members = ["crates/*"]
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.94.1"
 authors = ["mevit team"]
 description = "An Ethereum MEV tool"
+license = "MIT"
+repository = "https://github.com/mevit-org/mevit-rs"
+readme = "README.md"
+keywords = ["blockchain", "ethereum", "mev", "flashbots", "json-rpc"]
+categories = [
+  "cryptography::cryptocurrencies",
+  "api-bindings",
+  "web-programming::http-client",
+]
 
 [workspace.dependencies]
 alloy-primitives = { version = "1.8.1", features = ["k256"] }
@@ -15,7 +25,13 @@ alloy-signer = { version = "2.9.1" }
 alloy-signer-local = { version = "2.9.1" }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157" }
-tokio = { version = "1.55.1", features = ["macros", "net", "rt", "rt-multi-thread", "sync"] }
+tokio = { version = "1.55.1", features = [
+  "macros",
+  "net",
+  "rt",
+  "rt-multi-thread",
+  "sync",
+] }
 bon = { version = "3.11.0" }
 jsonrpsee = { version = "0.26.2", features = ["http-client"] }
 tower = { version = "0.5.3" }
