@@ -26,7 +26,7 @@ Or add it manually to `Cargo.toml`:
 
 ```toml
 [dependencies]
-mevit = "0.1.0"
+mevit = "0.11.0"
 ```
 
 To enable builder-specific stats methods, enable the corresponding features:
@@ -39,7 +39,7 @@ Or in `Cargo.toml`:
 
 ```toml
 [dependencies]
-mevit = { version = "0.1.0", features = ["titan", "quasar", "eureka", "bombora"] }
+mevit = { version = "0.11.0", features = ["titan", "quasar", "eureka", "bombora"] }
 ```
 
 ### Cargo features
@@ -112,7 +112,7 @@ All client methods return `Result<_, jsonrpsee::core::client::Error>` directly; 
 
 ### Bundles
 
-Defined in `crates/mevit/src/bundle.rs`.
+Defined in `crates/mevit/src/bundle/` (`eth.rs` for `eth_*` methods, `mev.rs` for `mev_*` methods).
 
 | Rust method                | JSON-RPC method            | Input                     | Output                  |
 | -------------------------- | -------------------------- | ------------------------- | ----------------------- |
