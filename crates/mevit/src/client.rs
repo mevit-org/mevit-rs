@@ -140,86 +140,103 @@ impl Client {
 
 #[cfg(test)]
 pub(crate) mod test_utils {
-    use std::collections::HashMap;
+    use std::sync::Arc;
 
-    use tokio::{
-        io::{AsyncReadExt, AsyncWriteExt},
-        net::TcpListener,
-        task::JoinHandle,
+    use axum::{
+        Json, Router,
+        body::Bytes,
+        extract::{DefaultBodyLimit, State},
+        http::{HeaderMap, StatusCode},
+        response::IntoResponse,
+        routing::post,
     };
+    use serde_json::{Value, json};
+    use tokio::{net::TcpListener, sync::mpsc, task::JoinHandle};
 
     use super::*;
 
-    pub(crate) async fn mock_server(
-        result: serde_json::Value,
-    ) -> (Url, JoinHandle<serde_json::Value>) {
-        let (url, handle) = mock_server_with_headers(result).await;
-        let handle = tokio::spawn(async move { handle.await.unwrap().0 });
-
-        (url, handle)
+    pub(crate) struct CapturedRequest {
+        pub(crate) json: Value,
+        pub(crate) headers: HeaderMap,
+        pub(crate) body: Vec<u8>,
     }
 
-    pub(crate) async fn mock_server_with_headers(
-        result: serde_json::Value,
-    ) -> (
-        Url,
-        JoinHandle<(serde_json::Value, HashMap<String, String>, Vec<u8>)>,
-    ) {
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let addr = listener.local_addr().unwrap();
+    impl CapturedRequest {
+        pub(crate) fn header(&self, name: &str) -> Option<&str> {
+            self.headers.get(name).and_then(|value| value.to_str().ok())
+        }
+    }
 
-        let handle = tokio::spawn(async move {
-            let (mut socket, _) = listener.accept().await.unwrap();
-            let mut buf = Vec::new();
-            let header_end = loop {
-                let mut chunk = [0u8; 1024];
-                let n = socket.read(&mut chunk).await.unwrap();
-                assert!(n > 0);
-                buf.extend_from_slice(&chunk[..n]);
-                if let Some(pos) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
-                    break pos + 4;
-                }
-            };
+    pub(crate) struct MockServer {
+        url: Url,
+        requests: mpsc::UnboundedReceiver<CapturedRequest>,
+        handle: JoinHandle<()>,
+    }
 
-            let headers = std::str::from_utf8(&buf[..header_end]).unwrap();
-            let headers: HashMap<String, String> = headers
-                .lines()
-                .filter_map(|line| line.split_once(':'))
-                .map(|(name, value)| (name.trim().to_ascii_lowercase(), value.trim().to_owned()))
-                .collect();
-            let content_length = headers
-                .get("content-length")
-                .and_then(|value| value.parse::<usize>().ok())
-                .unwrap_or(0);
+    impl MockServer {
+        pub(crate) fn url(&self) -> Url {
+            self.url.clone()
+        }
 
-            while buf.len() < header_end + content_length {
-                let mut chunk = [0u8; 1024];
-                let n = socket.read(&mut chunk).await.unwrap();
-                if n == 0 {
-                    break;
-                }
-                buf.extend_from_slice(&chunk[..n]);
-            }
+        pub(crate) async fn next_request(&mut self) -> CapturedRequest {
+            self.requests
+                .recv()
+                .await
+                .expect("mock server received no request")
+        }
+    }
 
-            let body_bytes = buf[header_end..header_end + content_length].to_vec();
-            let request: serde_json::Value = serde_json::from_slice(&body_bytes).unwrap();
-            let response = serde_json::json!({
-                "jsonrpc": "2.0",
-                "id": request["id"],
-                "result": result,
-            });
-            let body = response.to_string();
-            let http = format!(
-                "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{}",
-                body.len(),
-                body
-            );
-            socket.write_all(http.as_bytes()).await.unwrap();
-            socket.shutdown().await.unwrap();
+    impl Drop for MockServer {
+        fn drop(&mut self) {
+            self.handle.abort();
+        }
+    }
 
-            (request, headers, body_bytes)
+    struct MockState {
+        result: Value,
+        requests: mpsc::UnboundedSender<CapturedRequest>,
+    }
+
+    async fn handle_request(
+        State(state): State<Arc<MockState>>,
+        headers: HeaderMap,
+        body: Bytes,
+    ) -> impl IntoResponse {
+        let request: Value = serde_json::from_slice(&body).unwrap();
+        let id = request.get("id").cloned().unwrap_or(Value::Null);
+        let _ = state.requests.send(CapturedRequest {
+            json: request,
+            headers,
+            body: body.to_vec(),
         });
 
-        (Url::parse(&format!("http://{addr}")).unwrap(), handle)
+        (
+            StatusCode::OK,
+            Json(json!({
+                "jsonrpc": "2.0",
+                "id": id,
+                "result": state.result,
+            })),
+        )
+    }
+
+    pub(crate) async fn mock_server(result: Value) -> MockServer {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let (requests, receiver) = mpsc::unbounded_channel();
+        let state = Arc::new(MockState { result, requests });
+        let app = Router::new()
+            .route("/", post(handle_request))
+            .layer(DefaultBodyLimit::disable())
+            .with_state(state);
+        let handle = tokio::spawn(async move {
+            axum::serve(listener, app).await.unwrap();
+        });
+
+        MockServer {
+            url: Url::parse(&format!("http://{addr}")).unwrap(),
+            requests: receiver,
+            handle,
+        }
     }
 }

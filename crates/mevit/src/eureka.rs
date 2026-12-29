@@ -160,7 +160,7 @@ mod tests {
 
     #[tokio::test]
     async fn eureka_get_bundle_stats_returns_bundle_stats() {
-        let (url, handle) = mock_server(serde_json::json!({
+        let mut server = mock_server(serde_json::json!({
             "bundleHash": "0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890",
             "status": "Submitted",
             "replacementUuid": "550e8400-e29b-41d4-a716-446655440000",
@@ -178,7 +178,7 @@ mod tests {
             "gasUsed": 210000,
         }))
         .await;
-        let client = Client::builder().url(url).build().unwrap();
+        let client = Client::builder().url(server.url()).build().unwrap();
         let bundle_hash =
             b256!("0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890");
 
@@ -208,17 +208,17 @@ mod tests {
             Some(address!("0x1111111111111111111111111111111111111111"))
         );
         assert_eq!(stats.gas_used, Some(210_000));
-        let request = handle.await.unwrap();
-        assert_eq!(request["method"], "eureka_getBundleStats");
+        let request = server.next_request().await;
+        assert_eq!(request.json["method"], "eureka_getBundleStats");
         assert_eq!(
-            request["params"][0]["bundleHash"],
+            request.json["params"][0]["bundleHash"],
             format!("{bundle_hash:#x}")
         );
     }
 
     #[tokio::test]
     async fn eureka_get_bundle_stats_handles_failure_and_unknown_status() {
-        let (url, handle) = mock_server(serde_json::json!({
+        let mut server = mock_server(serde_json::json!({
             "bundleHash": "0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890",
             "status": "SomeFutureStatus",
             "submittedAt": "2026-01-15T12:00:00Z",
@@ -228,7 +228,7 @@ mod tests {
             "timeline": [],
         }))
         .await;
-        let client = Client::builder().url(url).build().unwrap();
+        let client = Client::builder().url(server.url()).build().unwrap();
         let bundle_hash =
             b256!("0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890");
 
@@ -238,7 +238,7 @@ mod tests {
         assert_eq!(stats.error.as_deref(), Some("deadline_reached"));
         assert_eq!(stats.failure_reason, Some(FailureReason::ExecutionReverted));
         assert_eq!(stats.target_block, None);
-        let request = handle.await.unwrap();
-        assert_eq!(request["method"], "eureka_getBundleStats");
+        let request = server.next_request().await;
+        assert_eq!(request.json["method"], "eureka_getBundleStats");
     }
 }

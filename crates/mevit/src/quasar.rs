@@ -108,7 +108,7 @@ mod tests {
 
     #[tokio::test]
     async fn quasar_get_bundle_stats_returns_bundle_stats() {
-        let (url, handle) = mock_server(serde_json::json!({
+        let mut server = mock_server(serde_json::json!({
             "status": "submitted",
             "builderPayment": "12934799399930",
             "error": null,
@@ -122,7 +122,7 @@ mod tests {
             "maxTimestamp": null,
         }))
         .await;
-        let client = Client::builder().url(url).build().unwrap();
+        let client = Client::builder().url(server.url()).build().unwrap();
         let bundle_hash =
             b256!("0x2222222222222222222222222222222222222222222222222222222222222222");
 
@@ -137,10 +137,10 @@ mod tests {
         assert_eq!(stats.submitted_at, Some(1753977409));
         assert_eq!(stats.block_number, Some(23040121));
         assert_eq!(stats.target_block, 23040121);
-        let request = handle.await.unwrap();
-        assert_eq!(request["method"], "quasar_getBundleStats");
+        let request = server.next_request().await;
+        assert_eq!(request.json["method"], "quasar_getBundleStats");
         assert_eq!(
-            request["params"][0]["bundle_hash"],
+            request.json["params"][0]["bundle_hash"],
             format!("{bundle_hash:#x}")
         );
     }

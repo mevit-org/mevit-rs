@@ -18,3 +18,4 @@ bon = { version = "3.11.0" }
 jsonrpsee = { version = "0.26.2", features = ["http-client"] }
 tower = { version = "0.5.3" }
 url = { version = "2.5.9" }
+axum = { version = "0.8.9" }

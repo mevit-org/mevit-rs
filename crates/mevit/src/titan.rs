@@ -51,18 +51,18 @@ mod tests {
     use alloy::signers::local::PrivateKeySigner;
 
     use super::*;
-    use crate::client::test_utils::{mock_server, mock_server_with_headers};
+    use crate::client::test_utils::mock_server;
 
     #[tokio::test]
     async fn titan_get_bundle_stats_returns_bundle_stats() {
-        let (url, handle) = mock_server(serde_json::json!({
+        let mut server = mock_server(serde_json::json!({
             "status": "SimulationFail",
             "builderPayment": "0",
             "builderPaymentWhenIncluded": "0",
             "error": "BundleRevert. Reverting Hash: 0x456",
         }))
         .await;
-        let client = Client::builder().url(url).build().unwrap();
+        let client = Client::builder().url(server.url()).build().unwrap();
         let bundle_hash =
             b256!("0x1111111111111111111111111111111111111111111111111111111111111111");
 
@@ -75,10 +75,10 @@ mod tests {
             stats.error.as_deref(),
             Some("BundleRevert. Reverting Hash: 0x456")
         );
-        let request = handle.await.unwrap();
-        assert_eq!(request["method"], "titan_getBundleStats");
+        let request = server.next_request().await;
+        assert_eq!(request.json["method"], "titan_getBundleStats");
         assert_eq!(
-            request["params"][0]["bundleHash"],
+            request.json["params"][0]["bundleHash"],
             format!("{bundle_hash:#x}")
         );
     }
@@ -90,21 +90,25 @@ mod tests {
                 .parse()
                 .unwrap();
         let expected_prefix = format!("{}:", signer.address());
-        let (url, handle) = mock_server_with_headers(serde_json::json!({
+        let mut server = mock_server(serde_json::json!({
             "status": "Submitted",
             "builderPayment": "0",
             "builderPaymentWhenIncluded": "0",
         }))
         .await;
-        let client = Client::builder().url(url).signer(signer).build().unwrap();
+        let client = Client::builder()
+            .url(server.url())
+            .signer(signer)
+            .build()
+            .unwrap();
         let bundle_hash =
             b256!("0x1111111111111111111111111111111111111111111111111111111111111111");
 
         client.titan_get_bundle_stats(bundle_hash).await.unwrap();
 
-        let (_, headers, _) = handle.await.unwrap();
-        let header = headers
-            .get("x-flashbots-signature")
+        let request = server.next_request().await;
+        let header = request
+            .header("x-flashbots-signature")
             .expect("missing X-Flashbots-Signature header");
         assert!(header.starts_with(&expected_prefix));
     }

@@ -69,7 +69,7 @@ mod tests {
 
     #[tokio::test]
     async fn bombora_get_bundle_stats_returns_bundle_stats() {
-        let (url, handle) = mock_server(serde_json::json!({
+        let mut server = mock_server(serde_json::json!({
             "status": "IncludedInBlock",
             "builderPayment": "13618000000000",
             "builderPaymentWhenIncluded": "13618000000000",
@@ -77,7 +77,7 @@ mod tests {
             "pammStatus": null,
         }))
         .await;
-        let client = Client::builder().url(url).build().unwrap();
+        let client = Client::builder().url(server.url()).build().unwrap();
         let bundle_hash =
             b256!("0x3333333333333333333333333333333333333333333333333333333333333333");
 
@@ -88,17 +88,17 @@ mod tests {
         assert_eq!(stats.builder_payment_when_included, "13618000000000");
         assert_eq!(stats.error, "");
         assert_eq!(stats.pamm_status, None);
-        let request = handle.await.unwrap();
-        assert_eq!(request["method"], "bombora_getBundleStats");
+        let request = server.next_request().await;
+        assert_eq!(request.json["method"], "bombora_getBundleStats");
         assert_eq!(
-            request["params"][0]["bundleHash"],
+            request.json["params"][0]["bundleHash"],
             format!("{bundle_hash:#x}")
         );
     }
 
     #[tokio::test]
     async fn bombora_get_bundle_stats_decodes_pamm_status() {
-        let (url, handle) = mock_server(serde_json::json!({
+        let mut server = mock_server(serde_json::json!({
             "status": "Submitted",
             "builderPayment": "0",
             "builderPaymentWhenIncluded": "0",
@@ -106,7 +106,7 @@ mod tests {
             "pammStatus": "matchedWithQuote",
         }))
         .await;
-        let client = Client::builder().url(url).build().unwrap();
+        let client = Client::builder().url(server.url()).build().unwrap();
         let bundle_hash =
             b256!("0x4444444444444444444444444444444444444444444444444444444444444444");
 
@@ -114,7 +114,7 @@ mod tests {
 
         assert_eq!(stats.status, BundleStatus::Submitted);
         assert_eq!(stats.pamm_status, Some(PammStatus::MatchedWithQuote));
-        let request = handle.await.unwrap();
-        assert_eq!(request["method"], "bombora_getBundleStats");
+        let request = server.next_request().await;
+        assert_eq!(request.json["method"], "bombora_getBundleStats");
     }
 }

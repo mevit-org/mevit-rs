@@ -16,4 +16,5 @@ jsonrpsee = { workspace = true }
 tower = { workspace = true }
 
 [dev-dependencies]
+axum = { workspace = true }
 tokio = { workspace = true }

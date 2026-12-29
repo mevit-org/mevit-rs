@@ -21,8 +21,8 @@ mod tests {
 
     #[tokio::test]
     async fn send_blobs_sends_blob_transactions() {
-        let (url, handle) = mock_server(serde_json::Value::Null).await;
-        let client = Client::builder().url(url).build().unwrap();
+        let mut server = mock_server(serde_json::Value::Null).await;
+        let client = Client::builder().url(server.url()).build().unwrap();
         let blobs = EthSendBlobs {
             txs: vec![bytes!("0x1234"), bytes!("0x5678")],
             max_block_number: Some(10),
@@ -30,10 +30,10 @@ mod tests {
 
         client.send_blobs(blobs).await.unwrap();
 
-        let request = handle.await.unwrap();
-        assert_eq!(request["method"], "eth_sendBlobs");
-        assert_eq!(request["params"][0]["txs"][0], "0x1234");
-        assert_eq!(request["params"][0]["txs"][1], "0x5678");
-        assert_eq!(request["params"][0]["maxBlockNumber"], "0xa");
+        let request = server.next_request().await;
+        assert_eq!(request.json["method"], "eth_sendBlobs");
+        assert_eq!(request.json["params"][0]["txs"][0], "0x1234");
+        assert_eq!(request.json["params"][0]["txs"][1], "0x5678");
+        assert_eq!(request.json["params"][0]["maxBlockNumber"], "0xa");
     }
 }

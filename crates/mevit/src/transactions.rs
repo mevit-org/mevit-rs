@@ -65,8 +65,8 @@ mod tests {
     #[tokio::test]
     async fn send_private_raw_transaction_returns_tx_hash() {
         let hash = b256!("0x4444444444444444444444444444444444444444444444444444444444444444");
-        let (url, handle) = mock_server(serde_json::json!(format!("{hash:#x}"))).await;
-        let client = Client::builder().url(url).build().unwrap();
+        let mut server = mock_server(serde_json::json!(format!("{hash:#x}"))).await;
+        let client = Client::builder().url(server.url()).build().unwrap();
         let preferences = PrivateTransactionPreferences {
             fast: Some(true),
             ..Default::default()
@@ -78,17 +78,17 @@ mod tests {
             .unwrap();
 
         assert_eq!(response, hash);
-        let request = handle.await.unwrap();
-        assert_eq!(request["method"], "eth_sendPrivateRawTransaction");
-        assert_eq!(request["params"][0], "0x02f8a4");
-        assert_eq!(request["params"][1]["fast"], true);
+        let request = server.next_request().await;
+        assert_eq!(request.json["method"], "eth_sendPrivateRawTransaction");
+        assert_eq!(request.json["params"][0], "0x02f8a4");
+        assert_eq!(request.json["params"][1]["fast"], true);
     }
 
     #[tokio::test]
     async fn send_raw_transaction_returns_tx_hash() {
         let hash = b256!("0x2222222222222222222222222222222222222222222222222222222222222222");
-        let (url, handle) = mock_server(serde_json::json!(format!("{hash:#x}"))).await;
-        let client = Client::builder().url(url).build().unwrap();
+        let mut server = mock_server(serde_json::json!(format!("{hash:#x}"))).await;
+        let client = Client::builder().url(server.url()).build().unwrap();
 
         let response = client
             .send_raw_transaction(bytes!("0x02f8a4"))
@@ -96,8 +96,8 @@ mod tests {
             .unwrap();
 
         assert_eq!(response, hash);
-        let request = handle.await.unwrap();
-        assert_eq!(request["method"], "eth_sendRawTransaction");
-        assert_eq!(request["params"][0], "0x02f8a4");
+        let request = server.next_request().await;
+        assert_eq!(request.json["method"], "eth_sendRawTransaction");
+        assert_eq!(request.json["params"][0], "0x02f8a4");
     }
 }
