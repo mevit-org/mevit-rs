@@ -1,8 +1,8 @@
 use alloy::primitives::B256;
-use jsonrpsee::core::client::ClientT;
+use jsonrpsee::core::client::{ClientT, Error};
 use serde::{Deserialize, Serialize};
 
-use crate::{Client, Error};
+use crate::Client;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -40,7 +40,7 @@ impl Client {
     pub async fn titan_get_bundle_stats(&self, bundle_hash: B256) -> Result<BundleStats, Error> {
         let params = GetBundleStatsParams { bundle_hash };
 
-        Ok(self.http.request("titan_getBundleStats", (params,)).await?)
+        self.http.request("titan_getBundleStats", (params,)).await
     }
 }
 

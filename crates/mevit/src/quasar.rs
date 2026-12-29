@@ -1,8 +1,8 @@
 use alloy::primitives::B256;
-use jsonrpsee::core::client::ClientT;
+use jsonrpsee::core::client::{ClientT, Error};
 use serde::{Deserialize, Deserializer, Serialize};
 
-use crate::{Client, Error};
+use crate::Client;
 
 #[derive(Debug, Clone, Serialize)]
 struct GetBundleStatsParams {
@@ -92,10 +92,7 @@ impl Client {
     pub async fn quasar_get_bundle_stats(&self, bundle_hash: B256) -> Result<BundleStats, Error> {
         let params = GetBundleStatsParams { bundle_hash };
 
-        Ok(self
-            .http
-            .request("quasar_getBundleStats", (params,))
-            .await?)
+        self.http.request("quasar_getBundleStats", (params,)).await
     }
 }
 

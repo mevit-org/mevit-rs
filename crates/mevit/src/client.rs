@@ -11,15 +11,16 @@ use alloy::{
 };
 use bon::bon;
 use jsonrpsee::{
-    core::http_helpers::{self, HttpError},
+    core::{
+        client::Error,
+        http_helpers::{self, HttpError},
+    },
     http_client::{
         HeaderValue, HttpClient, HttpClientBuilder, HttpRequest, transport::Error as TransportError,
     },
 };
 use tower::{Layer, Service};
 use url::Url;
-
-use crate::error::Error;
 
 #[derive(Clone)]
 pub(crate) struct SigningLayer {

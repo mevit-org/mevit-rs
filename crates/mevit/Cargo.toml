@@ -9,7 +9,6 @@ description.workspace = true
 alloy = { workspace = true }
 bon = { workspace = true }
 url = { workspace = true }
-thiserror = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 jsonrpsee = { workspace = true }

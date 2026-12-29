@@ -10,7 +10,6 @@ description = "An Ethereum MEV tool"
 
 [workspace.dependencies]
 alloy = { version = "2.9.1", features = ["full", "rpc-types-mev"] }
-thiserror = { version = "2.0.27" }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157" }
 tokio = { version = "1.55.1", features = ["full"] }

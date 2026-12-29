@@ -4,9 +4,9 @@ use alloy::{
         EthCancelPrivateTransaction, EthSendPrivateTransaction, PrivateTransactionPreferences,
     },
 };
-use jsonrpsee::core::client::ClientT;
+use jsonrpsee::core::client::{ClientT, Error};
 
-use crate::{Client, Error};
+use crate::Client;
 
 impl Client {
     /// Submits a single signed transaction via `eth_sendRawTransaction`.
@@ -14,10 +14,9 @@ impl Client {
     /// The transaction is an RLP-encoded, signed transaction; it is sent as a
     /// single `0x`-prefixed hex string parameter.
     pub async fn send_raw_transaction(&self, transaction: Bytes) -> Result<TxHash, Error> {
-        Ok(self
-            .http
+        self.http
             .request("eth_sendRawTransaction", (transaction,))
-            .await?)
+            .await
     }
 
     /// Submits a raw signed private transaction via `eth_sendPrivateRawTransaction`.
@@ -26,10 +25,9 @@ impl Client {
         transaction: Bytes,
         preferences: Option<PrivateTransactionPreferences>,
     ) -> Result<TxHash, Error> {
-        Ok(self
-            .http
+        self.http
             .request("eth_sendPrivateRawTransaction", (transaction, preferences))
-            .await?)
+            .await
     }
 
     /// Submits a private transaction via `eth_sendPrivateTransaction`.
@@ -37,10 +35,9 @@ impl Client {
         &self,
         transaction: EthSendPrivateTransaction,
     ) -> Result<TxHash, Error> {
-        Ok(self
-            .http
+        self.http
             .request("eth_sendPrivateTransaction", (transaction,))
-            .await?)
+            .await
     }
 
     /// Cancels a private transaction via `eth_cancelPrivateTransaction`.
@@ -48,10 +45,9 @@ impl Client {
         &self,
         transaction: EthCancelPrivateTransaction,
     ) -> Result<bool, Error> {
-        Ok(self
-            .http
+        self.http
             .request("eth_cancelPrivateTransaction", (transaction,))
-            .await?)
+            .await
     }
 }
 

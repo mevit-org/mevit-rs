@@ -2,14 +2,14 @@ use alloy::rpc::types::mev::{
     EthBundleHash, EthCallBundle, EthCallBundleResponse, EthCancelBundle, EthSendBundle,
     EthSendEndOfBlockBundle, MevSendBundle, SimBundleResponse,
 };
-use jsonrpsee::core::client::ClientT;
+use jsonrpsee::core::client::{ClientT, Error};
 
-use crate::{Client, Error};
+use crate::Client;
 
 impl Client {
     /// Submits a bundle to the builder via `eth_sendBundle`.
     pub async fn send_bundle(&self, bundle: EthSendBundle) -> Result<EthBundleHash, Error> {
-        Ok(self.http.request("eth_sendBundle", (bundle,)).await?)
+        self.http.request("eth_sendBundle", (bundle,)).await
     }
 
     /// Submits an end-of-block bundle via `eth_sendEndOfBlockBundle`.
@@ -17,34 +17,29 @@ impl Client {
         &self,
         bundle: EthSendEndOfBlockBundle,
     ) -> Result<(), Error> {
-        let () = self
-            .http
+        self.http
             .request("eth_sendEndOfBlockBundle", (bundle,))
-            .await?;
-
-        Ok(())
+            .await
     }
 
     /// Submits a MEV-Share bundle via `mev_sendBundle`.
     pub async fn send_mev_bundle(&self, bundle: MevSendBundle) -> Result<EthBundleHash, Error> {
-        Ok(self.http.request("mev_sendBundle", (bundle,)).await?)
+        self.http.request("mev_sendBundle", (bundle,)).await
     }
 
     /// Simulates a matched MEV-Share bundle via `mev_simBundle`.
     pub async fn sim_mev_bundle(&self, bundle: MevSendBundle) -> Result<SimBundleResponse, Error> {
-        Ok(self.http.request("mev_simBundle", (bundle,)).await?)
+        self.http.request("mev_simBundle", (bundle,)).await
     }
 
     /// Cancels a previously submitted bundle via `eth_cancelBundle`.
     pub async fn cancel_bundle(&self, bundle: EthCancelBundle) -> Result<(), Error> {
-        let () = self.http.request("eth_cancelBundle", (bundle,)).await?;
-
-        Ok(())
+        self.http.request("eth_cancelBundle", (bundle,)).await
     }
 
     /// Simulates a bundle against a block via `eth_callBundle`.
     pub async fn call_bundle(&self, bundle: EthCallBundle) -> Result<EthCallBundleResponse, Error> {
-        Ok(self.http.request("eth_callBundle", (bundle,)).await?)
+        self.http.request("eth_callBundle", (bundle,)).await
     }
 }
 
