@@ -1,0 +1,19 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+authors = ["mevit team"]
+description = "An Ethereum MEV tool"
+
+[workspace.dependencies]
+alloy = { version = "2.9.1", features = ["full", "rpc-types-mev"] }
+thiserror = { version = "2.0.27" }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157" }
+tokio = { version = "1.55.1", features = ["full"] }
+bon = { version = "3.11.0" }
+jsonrpsee = { version = "0.26.2", features = ["http-client"] }
+url = { version = "2.5.9" }

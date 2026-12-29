@@ -1,0 +1,103 @@
+use alloy::{
+    primitives::{Bytes, TxHash},
+    rpc::types::mev::{
+        EthCancelPrivateTransaction, EthSendPrivateTransaction, PrivateTransactionPreferences,
+    },
+};
+use jsonrpsee::core::client::ClientT;
+
+use crate::{Client, Error};
+
+impl Client {
+    /// Submits a single signed transaction via `eth_sendRawTransaction`.
+    ///
+    /// The transaction is an RLP-encoded, signed transaction; it is sent as a
+    /// single `0x`-prefixed hex string parameter.
+    pub async fn send_raw_transaction(&self, transaction: Bytes) -> Result<TxHash, Error> {
+        Ok(self
+            .http
+            .request("eth_sendRawTransaction", (transaction,))
+            .await?)
+    }
+
+    /// Submits a raw signed private transaction via `eth_sendPrivateRawTransaction`.
+    pub async fn send_private_raw_transaction(
+        &self,
+        transaction: Bytes,
+        preferences: Option<PrivateTransactionPreferences>,
+    ) -> Result<TxHash, Error> {
+        Ok(self
+            .http
+            .request("eth_sendPrivateRawTransaction", (transaction, preferences))
+            .await?)
+    }
+
+    /// Submits a private transaction via `eth_sendPrivateTransaction`.
+    pub async fn send_private_transaction(
+        &self,
+        transaction: EthSendPrivateTransaction,
+    ) -> Result<TxHash, Error> {
+        Ok(self
+            .http
+            .request("eth_sendPrivateTransaction", (transaction,))
+            .await?)
+    }
+
+    /// Cancels a private transaction via `eth_cancelPrivateTransaction`.
+    pub async fn cancel_private_transaction(
+        &self,
+        transaction: EthCancelPrivateTransaction,
+    ) -> Result<bool, Error> {
+        Ok(self
+            .http
+            .request("eth_cancelPrivateTransaction", (transaction,))
+            .await?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use alloy::primitives::{b256, bytes};
+
+    use super::*;
+    use crate::client::test_utils::mock_server;
+
+    #[tokio::test]
+    async fn send_private_raw_transaction_returns_tx_hash() {
+        let hash = b256!("0x4444444444444444444444444444444444444444444444444444444444444444");
+        let (url, handle) = mock_server(serde_json::json!(format!("{hash:#x}"))).await;
+        let client = Client::builder().url(url).build().unwrap();
+        let preferences = PrivateTransactionPreferences {
+            fast: Some(true),
+            ..Default::default()
+        };
+
+        let response = client
+            .send_private_raw_transaction(bytes!("0x02f8a4"), Some(preferences))
+            .await
+            .unwrap();
+
+        assert_eq!(response, hash);
+        let request = handle.await.unwrap();
+        assert_eq!(request["method"], "eth_sendPrivateRawTransaction");
+        assert_eq!(request["params"][0], "0x02f8a4");
+        assert_eq!(request["params"][1]["fast"], true);
+    }
+
+    #[tokio::test]
+    async fn send_raw_transaction_returns_tx_hash() {
+        let hash = b256!("0x2222222222222222222222222222222222222222222222222222222222222222");
+        let (url, handle) = mock_server(serde_json::json!(format!("{hash:#x}"))).await;
+        let client = Client::builder().url(url).build().unwrap();
+
+        let response = client
+            .send_raw_transaction(bytes!("0x02f8a4"))
+            .await
+            .unwrap();
+
+        assert_eq!(response, hash);
+        let request = handle.await.unwrap();
+        assert_eq!(request["method"], "eth_sendRawTransaction");
+        assert_eq!(request["params"][0], "0x02f8a4");
+    }
+}
