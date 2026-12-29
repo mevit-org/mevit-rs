@@ -1,8 +1,6 @@
-use alloy::{
-    primitives::{Bytes, TxHash},
-    rpc::types::mev::{
-        EthCancelPrivateTransaction, EthSendPrivateTransaction, PrivateTransactionPreferences,
-    },
+use alloy_primitives::{Bytes, TxHash};
+use alloy_rpc_types_mev::{
+    EthCancelPrivateTransaction, EthSendPrivateTransaction, PrivateTransactionPreferences,
 };
 use jsonrpsee::core::client::{ClientT, Error};
 
@@ -53,7 +51,7 @@ impl Client {
 
 #[cfg(test)]
 mod tests {
-    use alloy::primitives::{b256, bytes};
+    use alloy_primitives::{b256, bytes};
 
     use super::*;
     use crate::client::test_utils::mock_server;

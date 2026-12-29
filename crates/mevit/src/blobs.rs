@@ -1,4 +1,4 @@
-use alloy::rpc::types::mev::EthSendBlobs;
+use alloy_rpc_types_mev::EthSendBlobs;
 use jsonrpsee::core::client::{ClientT, Error};
 
 use crate::Client;
@@ -12,7 +12,7 @@ impl Client {
 
 #[cfg(test)]
 mod tests {
-    use alloy::primitives::bytes;
+    use alloy_primitives::bytes;
 
     use super::*;
     use crate::client::test_utils::mock_server;

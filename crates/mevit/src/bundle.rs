@@ -1,4 +1,4 @@
-use alloy::rpc::types::mev::{
+use alloy_rpc_types_mev::{
     EthBundleHash, EthCallBundle, EthCallBundleResponse, EthCancelBundle, EthSendBundle,
     EthSendEndOfBlockBundle, MevSendBundle, SimBundleResponse,
 };
@@ -45,13 +45,11 @@ impl Client {
 
 #[cfg(test)]
 mod tests {
-    use alloy::{
-        primitives::{Address, address, b256, bytes, keccak256},
-        rpc::types::mev::{
-            BundleItem, EthSendBundle, EthSendEndOfBlockBundle, MevSendBundle, ProtocolVersion,
-        },
-        signers::local::PrivateKeySigner,
+    use alloy_primitives::{Address, address, b256, bytes, keccak256};
+    use alloy_rpc_types_mev::{
+        BundleItem, EthSendBundle, EthSendEndOfBlockBundle, MevSendBundle, ProtocolVersion,
     };
+    use alloy_signer_local::PrivateKeySigner;
 
     use super::*;
     use crate::client::test_utils::mock_server;
@@ -197,7 +195,7 @@ mod tests {
             .expect("missing X-Flashbots-Signature header");
         let (address, signature) = header.split_once(':').unwrap();
         assert_eq!(address.parse::<Address>().unwrap(), expected_address);
-        let signature: alloy::primitives::Signature = signature.parse().unwrap();
+        let signature: alloy_primitives::Signature = signature.parse().unwrap();
         let hash_hex = format!("{:#x}", keccak256(&request.body));
         assert_eq!(
             signature

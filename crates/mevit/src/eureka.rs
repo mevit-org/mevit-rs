@@ -1,4 +1,4 @@
-use alloy::primitives::{Address, B256};
+use alloy_primitives::{Address, B256};
 use jsonrpsee::core::client::{ClientT, Error};
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -150,7 +150,7 @@ impl Client {
 
 #[cfg(test)]
 mod tests {
-    use alloy::primitives::{address, b256};
+    use alloy_primitives::{address, b256};
 
     use super::*;
     use crate::client::test_utils::mock_server;

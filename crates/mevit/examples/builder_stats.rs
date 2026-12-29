@@ -10,7 +10,7 @@
 //! Run with:
 //! `cargo run -p mevit --example builder_stats`
 
-use alloy::primitives::B256;
+use alloy_primitives::B256;
 use mevit::Client;
 use url::Url;
 

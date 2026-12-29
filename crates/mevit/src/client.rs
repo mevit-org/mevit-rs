@@ -5,10 +5,9 @@ use std::{
     task::{Context, Poll},
 };
 
-use alloy::{
-    primitives::keccak256,
-    signers::{SignerSync, local::PrivateKeySigner},
-};
+use alloy_primitives::keccak256;
+use alloy_signer::SignerSync;
+use alloy_signer_local::PrivateKeySigner;
 use bon::bon;
 use jsonrpsee::{
     core::{

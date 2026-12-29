@@ -11,7 +11,7 @@
 - `Client` (`client.rs`) holds a `url::Url` and a `jsonrpsee` HTTP client. It is constructed through `bon`: `Client::builder().url(url).build()`, with optional `.signer(PrivateKeySigner)`.
 - Signing uses a tower HTTP middleware (`SigningLayer`) to add `X-Flashbots-Signature` to every request: EIP-191 `personal_sign` over the UTF-8 bytes of the `0x`-prefixed keccak256 of the exact serialized request body. Some builder calls require it; others accept unsigned requests.
 - RPC methods live in `impl Client` blocks split by domain: `bundle.rs`, `transactions.rs`, `blobs.rs`, and builder-specific modules `titan.rs`, `quasar.rs`, `eureka.rs`, `bombora.rs`. Add new methods to the matching module (or a new module wired into `lib.rs`).
-- Use alloy's existing `alloy::rpc::types::mev::*` types where available. Builder stats modules intentionally define their own module-local `BundleStats`/`BundleStatus` serde types and deserialization rules; duplicate type names across modules are expected. Preserve each module's wire keys/attributes and decoding behavior (e.g. `bundleHash` vs Quasar's `bundle_hash`; Quasar normalizes statuses and rejects unknown ones, while Eureka maps unknown status to `Received` and unknown failure reasons to `Other`).
+- Use `alloy_rpc_types_mev::*` types where available (not the full `alloy` meta crate). Builder stats modules intentionally define their own module-local `BundleStats`/`BundleStatus` serde types and deserialization rules; duplicate type names across modules are expected. Preserve each module's wire keys/attributes and decoding behavior (e.g. `bundleHash` vs Quasar's `bundle_hash`; Quasar normalizes statuses and rejects unknown ones, while Eureka maps unknown status to `Received` and unknown failure reasons to `Other`).
 - Methods call `self.http.request("<rpc_method>", (params,)).await?` and return `jsonrpsee::core::client::Error` directly; there is no crate-local error wrapper.
 
 ## Tests
@@ -33,5 +33,5 @@ Edition is 2024 with resolver 3 (verified with Rust 1.101).
 
 ## Dependency conventions
 
-- Shared versions live in root `[workspace.dependencies]`: `alloy` (full + `rpc-types-mev`), `serde` (derive), `serde_json`, `tokio` (full), `bon`, `jsonrpsee` (`http-client`), `tower`, `url`, `axum`.
+- Shared versions live in root `[workspace.dependencies]`: `alloy-primitives` (`k256`), `alloy-rpc-types-mev`, `alloy-signer`, `alloy-signer-local`, `serde` (derive), `serde_json`, `tokio` (`macros`, `net`, `rt`, `rt-multi-thread`, `sync`), `bon`, `jsonrpsee` (`http-client`), `tower`, `url`, `axum`. Depend on these focused alloy crates rather than the full `alloy` meta crate; keep dependency features minimal.
 - Member manifests inherit package metadata with `.workspace = true` and reference shared deps via `dep.workspace = true`. `tokio` and `axum` are currently dev-dependencies of `mevit` (`axum` backs the test mock server).

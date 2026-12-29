@@ -11,7 +11,9 @@
 //! Run with:
 //! `cargo run -p mevit --example send_blobs`
 
-use alloy::{primitives::Bytes, rpc::types::mev::EthSendBlobs, signers::local::PrivateKeySigner};
+use alloy_primitives::Bytes;
+use alloy_rpc_types_mev::EthSendBlobs;
+use alloy_signer_local::PrivateKeySigner;
 use mevit::Client;
 use url::Url;
 

@@ -9,7 +9,9 @@
 //! Run with:
 //! `cargo run -p mevit --example send_bundle`
 
-use alloy::{primitives::Bytes, rpc::types::mev::EthSendBundle, signers::local::PrivateKeySigner};
+use alloy_primitives::Bytes;
+use alloy_rpc_types_mev::EthSendBundle;
+use alloy_signer_local::PrivateKeySigner;
 use mevit::Client;
 use url::Url;
 

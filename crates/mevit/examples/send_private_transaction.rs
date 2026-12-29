@@ -10,10 +10,8 @@
 //! Run with:
 //! `cargo run -p mevit --example send_private_transaction`
 
-use alloy::{
-    primitives::Bytes,
-    rpc::types::mev::{EthSendPrivateTransaction, PrivateTransactionPreferences},
-};
+use alloy_primitives::Bytes;
+use alloy_rpc_types_mev::{EthSendPrivateTransaction, PrivateTransactionPreferences};
 use mevit::Client;
 use url::Url;
 

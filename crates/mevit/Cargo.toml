@@ -6,7 +6,10 @@ authors.workspace = true
 description.workspace = true
 
 [dependencies]
-alloy = { workspace = true }
+alloy-primitives = { workspace = true }
+alloy-rpc-types-mev = { workspace = true }
+alloy-signer = { workspace = true }
+alloy-signer-local = { workspace = true }
 bon = { workspace = true }
 url = { workspace = true }
 serde = { workspace = true }
