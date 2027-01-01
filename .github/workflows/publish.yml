@@ -39,9 +39,7 @@ jobs:
       - name: Test
         run: |
           cargo test --workspace --no-default-features
-          for feature in titan quasar eureka bombora; do
-            cargo test -p mevit --no-default-features --features "$feature"
-          done
+          cargo test -p mevit --no-default-features --features stats
           cargo test --workspace --all-features
 
   publish:
