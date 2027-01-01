@@ -8,7 +8,7 @@
 //! - `BUILDER`: one of `titan` (default), `quasar`, `eureka`, or `bombora`
 //!
 //! Run with:
-//! `cargo run -p mevit --example builder_stats`
+//! `cargo run -p mevit --features stats --example builder_stats`
 
 use alloy_primitives::B256;
 use mevit::Client;

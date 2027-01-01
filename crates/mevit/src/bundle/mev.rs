@@ -1,17 +1,17 @@
 use alloy_rpc_types_mev::{EthBundleHash, MevSendBundle, SimBundleResponse};
-use jsonrpsee::core::client::{ClientT, Error};
+use jsonrpsee::core::client::Error;
 
 use crate::Client;
 
 impl Client {
     /// Submits a MEV-Share bundle via `mev_sendBundle`.
     pub async fn send_mev_bundle(&self, bundle: MevSendBundle) -> Result<EthBundleHash, Error> {
-        self.http.request("mev_sendBundle", (bundle,)).await
+        self.request("mev_sendBundle", (bundle,)).await
     }
 
     /// Simulates a matched MEV-Share bundle via `mev_simBundle`.
     pub async fn sim_mev_bundle(&self, bundle: MevSendBundle) -> Result<SimBundleResponse, Error> {
-        self.http.request("mev_simBundle", (bundle,)).await
+        self.request("mev_simBundle", (bundle,)).await
     }
 }
 

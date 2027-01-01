@@ -2,14 +2,14 @@ use alloy_rpc_types_mev::{
     EthBundleHash, EthCallBundle, EthCallBundleResponse, EthCancelBundle, EthSendBundle,
     EthSendEndOfBlockBundle,
 };
-use jsonrpsee::core::client::{ClientT, Error};
+use jsonrpsee::core::client::Error;
 
 use crate::Client;
 
 impl Client {
     /// Submits a bundle to the builder via `eth_sendBundle`.
     pub async fn send_bundle(&self, bundle: EthSendBundle) -> Result<EthBundleHash, Error> {
-        self.http.request("eth_sendBundle", (bundle,)).await
+        self.request("eth_sendBundle", (bundle,)).await
     }
 
     /// Submits an end-of-block bundle via `eth_sendEndOfBlockBundle`.
@@ -17,30 +17,29 @@ impl Client {
         &self,
         bundle: EthSendEndOfBlockBundle,
     ) -> Result<(), Error> {
-        self.http
-            .request("eth_sendEndOfBlockBundle", (bundle,))
-            .await
+        self.request("eth_sendEndOfBlockBundle", (bundle,)).await
     }
 
     /// Cancels a previously submitted bundle via `eth_cancelBundle`.
     pub async fn cancel_bundle(&self, bundle: EthCancelBundle) -> Result<(), Error> {
-        self.http.request("eth_cancelBundle", (bundle,)).await
+        self.request("eth_cancelBundle", (bundle,)).await
     }
 
     /// Simulates a bundle against a block via `eth_callBundle`.
     pub async fn call_bundle(&self, bundle: EthCallBundle) -> Result<EthCallBundleResponse, Error> {
-        self.http.request("eth_callBundle", (bundle,)).await
+        self.request("eth_callBundle", (bundle,)).await
     }
 }
 
 #[cfg(test)]
 mod tests {
     use alloy_primitives::{Address, address, b256, bytes, keccak256};
-    use alloy_rpc_types_mev::{EthSendBundle, EthSendEndOfBlockBundle};
+    use alloy_rpc_types_mev::{EthCallBundle, EthSendBundle, EthSendEndOfBlockBundle};
     use alloy_signer_local::PrivateKeySigner;
+    use axum::http::StatusCode;
 
     use super::*;
-    use crate::client::test_utils::mock_server;
+    use crate::client::test_utils::{mock_http_error_server, mock_server};
 
     #[tokio::test]
     async fn send_bundle_returns_bundle_hash() {
@@ -163,5 +162,55 @@ mod tests {
         let request = server.next_request().await;
         assert_eq!(request.json["method"], "eth_cancelBundle");
         assert_eq!(request.json["params"][0]["replacementUuid"], "bundle-uuid");
+    }
+
+    #[tokio::test]
+    async fn call_bundle_returns_simulation_response() {
+        let hash = b256!("0x5555555555555555555555555555555555555555555555555555555555555555");
+        let mut server = mock_server(serde_json::json!({
+            "bundleHash": format!("{hash:#x}"),
+            "bundleGasPrice": "476190476193",
+            "coinbaseDiff": "20000000000126000",
+            "ethSentToCoinbase": "20000000000000000",
+            "gasFees": "126000",
+            "results": [],
+            "stateBlockNumber": 5221585,
+            "totalGasUsed": 0,
+        }))
+        .await;
+        let client = Client::builder().url(server.url()).build().unwrap();
+        let bundle = EthCallBundle {
+            txs: vec![bytes!("0x1234")],
+            block_number: 1,
+            ..Default::default()
+        };
+
+        let response = client.call_bundle(bundle).await.unwrap();
+
+        assert_eq!(response.bundle_hash, hash);
+        assert_eq!(response.state_block_number, 5221585);
+        let request = server.next_request().await;
+        assert_eq!(request.json["method"], "eth_callBundle");
+        assert_eq!(request.json["params"][0]["txs"][0], "0x1234");
+        assert_eq!(request.json["params"][0]["blockNumber"], "0x1");
+        assert_eq!(request.json["params"][0]["stateBlockNumber"], "latest");
+    }
+
+    #[tokio::test]
+    async fn http_error_is_returned_as_transport_error() {
+        let server = mock_http_error_server(StatusCode::INTERNAL_SERVER_ERROR).await;
+        let client = Client::builder().url(server.url()).build().unwrap();
+        let bundle = EthSendBundle {
+            txs: vec![bytes!("0x1234")],
+            block_number: 1,
+            ..Default::default()
+        };
+
+        let err = client.send_bundle(bundle).await.unwrap_err();
+
+        assert!(
+            matches!(err, Error::Transport(_)),
+            "unexpected error: {err:?}"
+        );
     }
 }

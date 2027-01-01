@@ -1,12 +1,12 @@
 use alloy_rpc_types_mev::EthSendBlobs;
-use jsonrpsee::core::client::{ClientT, Error};
+use jsonrpsee::core::client::Error;
 
 use crate::Client;
 
 impl Client {
     /// Submits blob transaction permutations via `eth_sendBlobs`.
     pub async fn send_blobs(&self, blobs: EthSendBlobs) -> Result<(), Error> {
-        self.http.request("eth_sendBlobs", (blobs,)).await
+        self.request("eth_sendBlobs", (blobs,)).await
     }
 }
 

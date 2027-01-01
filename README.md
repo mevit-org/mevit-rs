@@ -26,32 +26,29 @@ Or add it manually to `Cargo.toml`:
 
 ```toml
 [dependencies]
-mevit = "0.11.0"
+mevit = "0.12.0"
 ```
 
-To enable builder-specific stats methods, enable the corresponding features:
+To enable builder stats methods, enable the `stats` feature:
 
 ```bash
-cargo add mevit --features titan,quasar,eureka,bombora
+cargo add mevit --features stats
 ```
 
 Or in `Cargo.toml`:
 
 ```toml
 [dependencies]
-mevit = { version = "0.11.0", features = ["titan", "quasar", "eureka", "bombora"] }
+mevit = { version = "0.12.0", features = ["stats"] }
 ```
 
 ### Cargo features
 
-All builder features are disabled by default.
+`stats` is disabled by default.
 
-| Feature   | Enables                                              |
-| --------- | ---------------------------------------------------- |
-| `titan`   | `Client::titan_get_bundle_stats` and Titan types     |
-| `quasar`  | `Client::quasar_get_bundle_stats` and Quasar types   |
-| `eureka`  | `Client::eureka_get_bundle_stats` and Eureka types   |
-| `bombora` | `Client::bombora_get_bundle_stats` and Bombora types |
+| Feature | Enables                                                     |
+| ------- | ----------------------------------------------------------- |
+| `stats` | Builder stats methods and types in `mevit::stats`           |
 
 ## Quick start
 
@@ -82,7 +79,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Client construction and signing
 
-`Client` is constructed with the [`bon`](https://docs.rs/bon) builder API generated for `Client::new`:
+`Client` is constructed with the [`bon`](https://docs.rs/bon) builder API via `Client::builder()`:
 
 ```rust
 use alloy_signer_local::PrivateKeySigner;
@@ -98,7 +95,21 @@ let client = Client::builder()
     .build()?;
 ```
 
-`.signer(...)` is optional. When a signer is provided, every HTTP request gets an `x-flashbots-signature` header containing:
+HTTP timeouts can be configured with `.request_timeout(...)` and `.connect_timeout(...)`:
+
+```rust
+use std::time::Duration;
+
+let client = Client::builder()
+    .url(url)
+    .request_timeout(Duration::from_secs(10))
+    .connect_timeout(Duration::from_secs(3))
+    .build()?;
+```
+
+`request_timeout` applies to the entire HTTP request, including connection setup and reading the response. `connect_timeout` only limits establishing the TCP connection. When unset, jsonrpsee's defaults apply (a 60 second request timeout and no separate connect timeout).
+
+`.signer(...)` is optional and accepts either an owned `PrivateKeySigner` or a reference (`&signer`), so the caller can keep using the signer after building the client. When a signer is provided, every HTTP request gets an `x-flashbots-signature` header containing:
 
 ```text
 <signer address>:<signature>
@@ -106,7 +117,21 @@ let client = Client::builder()
 
 The signature is produced by signing the UTF-8 bytes of the `0x`-prefixed keccak256 hash of the exact serialized JSON request body with EIP-191 `personal_sign`. This matches the Flashbots builder authentication scheme. When no signer is configured, the header is omitted.
 
-All client methods return `Result<_, jsonrpsee::core::client::Error>` directly; the crate does not define its own error type.
+### Separate stats endpoints
+
+Builder stats are usually served from a different host than the bundle submission RPC endpoint (for example, `stats.*` instead of `rpc.*`). The `stats_url` builder option and `Client::stats_url()` getter are only available when the `stats` feature is enabled. Configure `stats_url` on the client to route stats requests separately while keeping normal methods on `url`:
+
+```rust
+let client = Client::builder()
+    .url("https://rpc.example-builder.invalid")
+    .stats_url("https://stats.example-builder.invalid")
+    .signer(signer)
+    .build()?;
+```
+
+Both endpoints use the same signer when configured. If `stats_url` is omitted, stats methods use `url`; alternatively, build a dedicated client whose `url` is the stats endpoint. Use `client.url()` and `client.stats_url()` to inspect the configured endpoints; the URL fields are private so the endpoints cannot drift from the underlying HTTP clients.
+
+All RPC methods return `Result<_, jsonrpsee::core::client::Error>` directly. Client construction returns `mevit::Error`, which distinguishes invalid endpoint URLs from underlying JSON-RPC client build failures.
 
 ## Supported RPC methods
 
@@ -144,9 +169,9 @@ Defined in `crates/mevit/src/blobs.rs`.
 
 ### Builder bundle statistics
 
-Each builder module defines its own module-local `BundleStats` and `BundleStatus` types and preserves the builder's wire format. Duplicate type names across modules are intentional. Enable the matching Cargo feature to use each module.
+Stats methods and types live in `crates/mevit/src/stats.rs`, with builder-specific submodules (`stats::titan`, `stats::quasar`, `stats::eureka`, `stats::bombora`). Each submodule defines its own `BundleStats` and `BundleStatus` types and preserves the builder's wire format. Enable the `stats` feature to use them. Stats methods use `stats_url` when configured, otherwise `url`.
 
-#### Titan (`titan` feature)
+#### Titan (`mevit::stats::titan`)
 
 ```rust
 let stats = client.titan_get_bundle_stats(bundle_hash).await?;
@@ -158,7 +183,7 @@ let stats = client.titan_get_bundle_stats(bundle_hash).await?;
 - `BundleStatus`: `Received`, `Invalid`, `SimulationFail`, `SimulationPass`, `IncludedInBlock`, `Submitted`
 - `BundleStats`: `status`, `builder_payment`, `builder_payment_when_included`, `error`
 
-#### Quasar (`quasar` feature)
+#### Quasar (`mevit::stats::quasar`)
 
 ```rust
 let stats = client.quasar_get_bundle_stats(bundle_hash).await?;
@@ -172,7 +197,7 @@ let stats = client.quasar_get_bundle_stats(bundle_hash).await?;
 - Status deserialization is case-insensitive and ignores `_` and `-`; unknown statuses are rejected.
 - `BundleStats`: `status`, `builder_payment`, `error`, `reverting_hash`, `received_at`, `simulated_at`, `submitted_at`, `block_number`, `target_block`, `min_timestamp`, `max_timestamp`
 
-#### Eureka (`eureka` feature)
+#### Eureka (`mevit::stats::eureka`)
 
 ```rust
 let stats = client.eureka_get_bundle_stats(bundle_hash).await?;
@@ -186,7 +211,7 @@ let stats = client.eureka_get_bundle_stats(bundle_hash).await?;
 - `FailureReason`: `ExecutionReverted`, `GasLimitReached`, `NonceTooHigh`, `NonceTooLow`, `InsufficientFunds`, `InvalidTransaction`, `Other`; unknown reasons map to `Other`.
 - `BundleStats` includes `bundle_hash`, `status`, `replacement_uuid`, `submitted_at`, `builder_payment`, `error`, `failure_reason`, `timeline`, `target_block`, `bundle_txs`, `orderflow_source`, `submission_channel`, `refund_recipient`, `flashbots_signer`, `initial_estimated_value`, `gas_used`, `landed_value`, and `bex`.
 
-#### Bombora (`bombora` feature)
+#### Bombora (`mevit::stats::bombora`)
 
 ```rust
 let stats = client.bombora_get_bundle_stats(bundle_hash).await?;
@@ -241,13 +266,13 @@ Requires `BUILDER_URL` and `TX`; `MAX_BLOCK_NUMBER` is optional. The example use
 
 ### Query builder bundle stats
 
-The `builder_stats` example requires all four builder features:
+The `builder_stats` example requires the `stats` feature:
 
 ```bash
 STATS_URL=https://example-stats.invalid \
 BUNDLE_HASH=0x... \
 BUILDER=quasar \
-cargo run -p mevit --all-features --example builder_stats
+cargo run -p mevit --features stats --example builder_stats
 ```
 
 Requires `STATS_URL` and `BUNDLE_HASH`. `BUILDER` is optional and defaults to `titan`; supported values are `titan`, `quasar`, `eureka`, and `bombora`.
@@ -276,8 +301,8 @@ cargo clippy --workspace --all-targets --all-features -- -D warnings
 # Test default feature set
 cargo test --workspace --no-default-features
 
-# Test one builder feature
-cargo test -p mevit --no-default-features --features titan
+# Test stats feature
+cargo test -p mevit --no-default-features --features stats
 
 # Test everything
 cargo test --workspace --all-features
@@ -286,13 +311,13 @@ cargo test --workspace --all-features
 cargo test -p mevit --all-features <test_name>
 ```
 
-CI runs formatting checks, a no-default-features check, clippy with `-D warnings` across all features, and tests with no features, each builder feature individually, and all features.
+CI runs formatting checks, a no-default-features check, clippy with `-D warnings` across all features, and tests with no features, the `stats` feature, and all features.
 
 ### Test architecture
 
 Tests are inline `#[cfg(test)]` modules that use `client::test_utils::mock_server`, an `axum`-backed local JSON-RPC server. The mock server captures each request's JSON payload, headers, and raw body, allowing tests to assert exact method names, serialized parameter shapes, and signing headers without external network access.
 
-Because `client::test_utils` is `#[cfg(test)]` and `pub(crate)`, tests must live inside the crate; there are no integration tests importing the mock server. The mock server returns the same configured `result` for every request.
+Because `client::test_utils` is `#[cfg(test)]` and `pub(crate)`, tests must live inside the crate; there are no integration tests importing the mock server. `mock_server(result)` returns the same configured result for every request; `mock_error_server(code, message)` returns a JSON-RPC error, `mock_http_error_server(status)` returns a non-200 HTTP response, and `mock_delayed_server(result, delay)` delays the response to test timeouts.
 
 ```rust
 let mut server = mock_server(serde_json::json!({ "bundleHash": "0x..." })).await;

@@ -13,10 +13,7 @@ categories.workspace = true
 
 [features]
 default = []
-titan = []
-quasar = []
-eureka = []
-bombora = []
+stats = []
 
 [dependencies]
 alloy-primitives = { workspace = true }
@@ -27,8 +24,10 @@ bon = { workspace = true }
 url = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+thiserror = { workspace = true }
 jsonrpsee = { workspace = true }
 tower = { workspace = true }
+tracing = { workspace = true }
 
 [dev-dependencies]
 axum = { workspace = true }
@@ -36,4 +35,4 @@ tokio = { workspace = true }
 
 [[example]]
 name = "builder_stats"
-required-features = ["titan", "quasar", "eureka", "bombora"]
+required-features = ["stats"]

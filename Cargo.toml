@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.11.0"
+version = "0.12.0"
 edition = "2024"
 rust-version = "1.94.1"
 authors = ["mevit team"]
@@ -20,20 +20,23 @@ categories = [
 
 [workspace.dependencies]
 alloy-primitives = { version = "1.8.1", features = ["k256"] }
-alloy-rpc-types-mev = { version = "2.9.1" }
-alloy-signer = { version = "2.9.1" }
-alloy-signer-local = { version = "2.9.1" }
+alloy-rpc-types-mev = { version = "2.10.0" }
+alloy-signer = { version = "2.10.0" }
+alloy-signer-local = { version = "2.10.0" }
 serde = { version = "1.0.230", features = ["derive"] }
-serde_json = { version = "1.0.157" }
+serde_json = { version = "1.0.158" }
+thiserror = { version = "2.0.30" }
 tokio = { version = "1.55.1", features = [
   "macros",
   "net",
   "rt",
   "rt-multi-thread",
   "sync",
+  "time",
 ] }
 bon = { version = "3.11.0" }
 jsonrpsee = { version = "0.26.2", features = ["http-client"] }
 tower = { version = "0.5.3" }
+tracing = { version = "0.1.45" }
 url = { version = "2.5.9" }
 axum = { version = "0.8.9" }
